@@ -1,0 +1,571 @@
+Import { useState, useEffect } from "react";
+
+const focusOptions = [
+  { id: "pattern", label: "A specific pattern or habit I keep repeating" },
+  { id: "belief", label: "A belief about myself I want to challenge" },
+  { id: "situation", label: "A situation where I keep shrinking back" },
+  { id: "self_talk", label: "The way I talk to myself when I fail" },
+  { id: "relationship", label: "A relationship dynamic I want to change" }
+];
+
+const steps = [
+  {
+    num: 1, name: "See It", subtitle: "Become aware of your current identity",
+    description: "Before anything shifts, you have to see clearly. This step is about noticing what's been running on autopilot — the beliefs, labels, and stories that have been quietly running your life without permission.",
+    example: {
+      label: "Alex's Example",
+      quote: "I've been the one who absorbs everyone else's chaos. I thought it made me reliable, but really I was just afraid of what happened if I set a boundary. The pattern: I disappear when someone else's needs show up.",
+      read: "Alex is seeing the pattern — people-pleasing as a default, followed by quiet resentment. The pattern isn't that they can't say no. It's that they say yes to preserve peace, then feel unseen when no one notices the cost. That resentment is a signal, not a flaw."
+    },
+    prompts: [
+      "What's a situation that keeps repeating — one you've clocked more than once?",
+      "What's your part in it? Not blame — just honest observation.",
+      "What does this pattern cost you? Time, energy, relationships, options?"
+    ],
+    systemHint: "Reflect the pattern back with empathy. Name what you see. Point to what this awareness means. Keep it under 120 words. Warm but direct — no toxic positivity."
+  },
+  {
+    num: 2, name: "Name It", subtitle: "Meet your Old Me and define your Next Me",
+    description: "Every pattern has a story underneath. This step is about tracing that story to where it started — without being consumed by it. You'll also start describing who's ready to come forward instead.",
+    example: {
+      label: "Alex's Example",
+      quote: "I think it goes back to being the 'good kid.' If I kept everyone happy, I was safe. If I said no and someone got upset, that meant I was bad. So I learned to just... absorb it. Become what they needed.",
+      read: "Alex found it — the origin story: being good meant being useful. The fear wasn't rejection, it was becoming someone unworthy of love. That's why 'no' feels so dangerous. It's not about the task. It's about what 'no' means to that younger version."
+    },
+    prompts: [
+      "When did this pattern first show up? What's the earliest memory of it?",
+      "What did you conclude about yourself or the world because of that early experience?",
+      "How does that old conclusion show up today, even when the context is completely different?"
+    ],
+    systemHint: "Honour the courage of tracing a story to its roots. Affirm what they're beginning to see. Keep it under 120 words. Warm but direct — no toxic positivity."
+  },
+  {
+    num: 3, name: "Shape It", subtitle: "Design values, standards, and environments for Next Me",
+    description: "We can't become someone we can't picture. This step is about designing Next Me with specifics — not a vague idea, but a real person with clear values, boundaries, and habits.",
+    example: {
+      label: "Alex's Example",
+      quote: "Next me says no without apology. Not because they're cruel — because they respect themselves enough to protect their time. They're someone who asks 'does this align with what I actually want?' before agreeing. They're comfortable with people being disappointed.",
+      read: "Alex is getting concrete. Next Me doesn't just 'set boundaries' — they're someone who checks in with themselves first. That's the key difference: not reactive boundary-setting, but proactive self-knowledge. Direction over perfection."
+    },
+    prompts: [
+      "Who is Next Me, in specifics? What do they believe, how do they spend their time, how do they respond when someone pushes?",
+      "What would Next Me never tolerate — the line they refuse to cross?",
+      "What's one small action you could take today that Next Me would take — even if it feels slightly uncomfortable?"
+    ],
+    systemHint: "Make Next Me feel real and achievable. Direction over perfection. Keep it under 120 words. Warm but direct — no toxic positivity."
+  },
+  {
+    num: 4, name: "Live It", subtitle: "Turn identity into daily habits and self-talk",
+    description: "Identity is built in moments of choice, not moments of intention. This step is about backing up your new self-image with small, repeatable actions and a different way of talking to yourself when you stumble.",
+    example: {
+      label: "Alex's Example",
+      quote: "I pre-decided: when my colleague dumps their work on me again, I will say 'Let me check my current priorities and get back to you.' Not a flat no — but not yes either. I'm protecting my work, not attacking them.",
+      read: "Alex is learning the power of the pre-decision. 'Let me check my priorities' is perfect — it creates a gap between trigger and response. That's where freedom lives. Action creates identity, not the other way around."
+    },
+    prompts: [
+      "What's one situation coming up where Old You would say yes by default, but Next Me won't?",
+      "Pre-decide: what will you actually say or do in that moment? Write it out word for word.",
+      "What might you lose by choosing Next Me? Be honest — then sit with that cost."
+    ],
+    systemHint: "Affirm the power of pre-deciding. Action creates identity. Keep it under 120 words. Warm but direct — no toxic positivity."
+  },
+  {
+    num: 5, name: "Protect It", subtitle: "Handle setbacks, criticism, and relationships without collapsing",
+    description: "The last step isn't about becoming immune to old patterns. It's about building protection systems — ways to stay grounded in your new identity when the old instincts resurface.",
+    example: {
+      label: "Alex's Example",
+      quote: "I set a calendar reminder every Friday: 'Did you protect your time this week?' It sounds simple, but that weekly check-in catches the drift before it becomes a landslide. I also told two people what I was working on — accountability without intimacy.",
+      read: "Alex built a system, not a willpower muscle. The weekly check-in is brilliant — it's externalised self-awareness. The accountability without intimacy is wise. Now when the old pattern surfaces, there's infrastructure to catch it."
+    },
+    prompts: [
+      "What will be your early warning signal — the sign that Old You is starting to take over? Name it.",
+      "What system will you put in place to catch yourself and recover fast?",
+      "Who can you tell — someone whose knowing creates gentle pressure without weight?"
+    ],
+    systemHint: "Honour the completeness of this work. Protection is wisdom, not weakness. Keep it under 120 words. Warm but direct — no toxic positivity."
+  }
+];
+const LS_KEY = "nextme_v1";
+
+const PROFANITY_PATTERNS = /\b(fuck|shit|damn|bitch|crap|ass|hell|damn|damn|piss|arse|balls|shit|cunt|dick|cock|pussy|whore|slut|faggot|nigger)\b/gi;
+
+function moderateInput(text) {
+  if (!text || !text.trim()) return { ok: true };
+  const cleaned = text.replace(PROFANITY_PATTERNS, "").replace(/[^a-zA-Z0-9\s]/g, "");
+  const wordCount = cleaned.trim().split(/\s+/).filter(Boolean).length;
+  const hasProfanity = PROFANITY_PATTERNS.test(text);
+  if (hasProfanity && wordCount < 5) {
+    return {
+      ok: false,
+      reminder:
+        "👋 Easy there — this is a space for honest reflection, not a place to rage for the sake of it.\n\nStick with the prompt and answer in your own words. Venting is fine (we're all human), but give the question something real to work with.\n\nThe prompts are invitations to get curious about yourself. Take your shot."
+    };
+  }
+  return { ok: true };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return null;
+}
+function saveState(state) {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch {}
+}
+
+export default function Journal() {
+  const saved = loadState();
+  const [screen, setScreen] = useState(saved?.screen || "intro");
+  const [selectedFocus, setSelectedFocus] = useState(saved?.selectedFocus || null);
+  const [currentStep, setCurrentStep] = useState(saved?.currentStep || 1);
+  const [journalData, setJournalData] = useState(saved?.journalData || {});
+  const [readResponses, setReadResponses] = useState(saved?.readResponses || {});
+  const [loading, setLoading] = useState({});
+  const [progress, setProgress] = useState(saved?.progress || 0);
+  const [stepsExpanded, setStepsExpanded] = useState(false);
+  const [reminder, setReminder] = useState(null);
+
+  const focusLabels = {
+    pattern: "A specific pattern or habit I keep repeating",
+    belief: "A belief about myself I want to challenge",
+    situation: "A situation where I keep shrinking back",
+    self_talk: "The way I talk to myself when I fail",
+    relationship: "A relationship dynamic I want to change"
+  };
+  const persist = (overrides = {}) => {
+    saveState({ screen, selectedFocus, currentStep, journalData, readResponses, progress, ...overrides });
+  };
+  const callZo = async (prompt) => {
+    const res = await fetch("/api/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ input: prompt })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    return data.read || data.output || JSON.stringify(data);
+  };
+
+  const getRead = async (stepNum) => {
+    const s = steps[stepNum - 1];
+    const answers = journalData[stepNum] || [];
+    if (answers.length < 3 || answers.some((a) => !a?.trim())) {
+      alert("Please answer all three prompts before getting your read.");
+      return;
+    }
+    for (let i = 0; i < answers.length; i++) {
+      const result = moderateInput(answers[i]);
+      if (!result.ok) {
+        setReminder({ text: result.reminder, field: `${stepNum}-${i}` });
+        return;
+      }
+    }
+    setReminder(null);
+    setLoading((l) => ({ ...l, [stepNum]: true }));
+    try {
+      const focusText = selectedFocus ? focusLabels[selectedFocus] : "general self-identity work";
+      const prompt = `You are a thoughtful coach using the Unshakable You framework by A.B. Mustikin. The user is working on: "${focusText}."
+Their answers to Step ${stepNum} (${s.name}):
+1. ${answers[0]}
+2. ${answers[1]}
+3. ${answers[2]}
+
+${s.systemHint}
+Respond as a warm but direct coach — no toxic positivity. Keep it under 120 words. Write in a natural paragraph.`;
+      const read = await callZo(prompt);
+      const updated = { ...readResponses, [stepNum]: read };
+      setReadResponses(updated);
+      persist({ readResponses: updated });
+    } catch (e) {
+      console.error("Read error:", e);
+      const updated = { ...readResponses, [stepNum]: "Couldn't reach the read — try again in a moment." };
+      setReadResponses(updated);
+      persist({ readResponses: updated });
+    } finally {
+      setLoading((l) => ({ ...l, [stepNum]: false }));
+    }
+  };
+
+  const saveAnswer = (stepNum, idx, val) => {
+    setJournalData((j) => {
+      const prev = j[stepNum] || [];
+      const next = [...prev];
+      next[idx] = val;
+      const updated = { ...j, [stepNum]: next };
+      persist({ journalData: updated });
+      return updated;
+    });
+  };
+  const beginJournal = () => {
+    if (!selectedFocus) return;
+    setScreen("journal");
+    setCurrentStep(1);
+    setProgress(0);
+    window.scrollTo(0, 0);
+    persist({ screen: "journal", currentStep: 1, progress: 0 });
+  };
+
+  const goToStep = (n) => {
+    if (n < 1 || n > 5) return;
+    setCurrentStep(n);
+    setProgress(((n - 1) / 5) * 100);
+    window.scrollTo(0, 0);
+    persist({ currentStep: n, progress: ((n - 1) / 5) * 100 });
+  };
+
+  const nextStep = () => {
+    if (currentStep < 5) {
+      goToStep(currentStep + 1);
+    } else {
+      setProgress(100);
+      setScreen("final");
+      window.scrollTo(0, 0);
+      persist({ progress: 100, screen: "final" });
+    }
+  };
+  const prevStep = () => goToStep(currentStep - 1);
+
+  const restart = () => {
+    setSelectedFocus(null);
+    setCurrentStep(1);
+    setJournalData({});
+    setReadResponses({});
+    setProgress(0);
+    setScreen("intro");
+    window.scrollTo(0, 0);
+    try { localStorage.removeItem(LS_KEY); } catch {}
+  };
+
+  const getFinalRead = async () => {
+    setLoading((l) => ({ ...l, final: true }));
+    try {
+      const focusText = selectedFocus ? focusLabels[selectedFocus] : "general self-identity work";
+      const summaryParts = Object.entries(journalData)
+        .sort(([a], [b]) => a - b)
+        .map(([sNum, answers]) => `Step ${sNum}: ${(answers || []).join(" | ")}`);
+      const prompt = `You are a thoughtful coach using the Unshakable You framework by A.B. Mustikin. The user just completed the NextMe journal. Their focus was: "${focusText}."
+Summary of their complete journey:
+${summaryParts.join("\n")}
+Provide a closing read that:
+1. Acknowledges the arc of their journey across all 5 steps
+2. References their chosen focus area
+3. Ends with something that sticks — a phrase or thought they can carry forward
+4. Is warm but direct, genuine — not sentimental or toxically positive
+5. Under 150 words`;
+      const read = await callZo(prompt);
+      const updated = { ...readResponses, final: read };
+      setReadResponses(updated);
+      persist({ readResponses: updated });
+    } catch {
+      const updated = { ...readResponses, final: "Couldn't reach the closing read. Your journal is still complete — try refreshing." };
+      setReadResponses(updated);
+      persist({ readResponses: updated });
+    } finally {
+      setLoading((l) => ({ ...l, final: false }));
+    }
+  };
+  const handleNextOrSkip = () => {
+    const hasRead = !!readResponses[currentStep];
+    if (!hasRead) {
+      const answers = journalData[currentStep] || [];
+      if (answers.length < 3 || answers.some((a) => !a?.trim())) {
+        if (!confirm("You haven't gotten your read yet. Are you sure you want to skip it? Your answers are still saved.")) return;
+      } else {
+        if (!confirm("Your read hasn't been generated yet. It's worth waiting for — but the choice is yours. Continue?")) return;
+      }
+    }
+    nextStep();
+  };
+  useEffect(() => {
+    if (screen === "final" && !readResponses.final) {
+      getFinalRead();
+    }
+  }, []);
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#111111", color: "#E8E2D5", fontFamily: "'Inter', sans-serif" }}>
+      <link rel="icon" href="/nextme-arrow.svg" type="image/svg+xml" />
+      <style>{`
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1C1C1C; }
+        ::-webkit-scrollbar-thumb { background: #8B7355; border-radius: 4px; }
+        .gold { color: #C9A84C; }
+        .gold-btn {
+          background: #C9A84C; color: #111111; border: none; border-radius: 6px;
+          padding: 14px 28px; font-size: 0.9375rem; font-weight: 500; cursor: pointer;
+          transition: filter 150ms, box-shadow 150ms;
+        }
+        .gold-btn:hover { filter: brightness(1.1); box-shadow: 0 4px 20px rgba(201,168,76,0.25); }
+        .gold-btn:disabled { background: #8B7355; cursor: not-allowed; filter: none; }
+        .gold-btn.outline { background: transparent; color: #C9A84C; border: 1px solid #C9A84C; }
+        .gold-btn.outline:hover { background: rgba(201,168,76,0.1); }
+        .gold-btn.ghost { background: transparent; color: #9A9186; border: 1px solid rgba(201,168,76,0.2); font-size: 0.75rem; padding: 8px 16px; }
+        .gold-btn.ghost:hover { color: #C9A84C; border-color: #C9A84C; }
+        textarea, input {
+          width: 100%; background: #1C1C1C; border: 1px solid rgba(201,168,76,0.2);
+          border-radius: 8px; color: #E8E2D5; font-family: 'Inter', sans-serif;
+          font-size: 1rem; padding: 16px; resize: vertical; transition: border-color 200ms, box-shadow 200ms;
+        }
+        textarea:focus, input:focus { outline: none; border-color: #C9A84C; box-shadow: 0 0 0 3px rgba(201,168,76,0.15); }
+        .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid transparent; border-top-color: currentColor; border-radius: 50%; animation: spin 600ms linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 400ms ease-out; }
+        .serif { font-family: 'Cormorant Garamond', Georgia, serif; }
+        .cta-link { color: #C9A84C; text-decoration: none; padding: 12px 20px; border: 1px solid #C9A84C; border-radius: 6px; font-size: 0.875rem; transition: all 150ms; display: inline-block; }
+        .cta-link:hover { background: rgba(201,168,76,0.1); }
+      `}</style>
+      {/* ─── INTRO ─── */}
+      {screen === "intro" && (
+        <div className="fade-in" style={{ maxWidth: 720, margin: "0 auto", padding: "64px 24px 80px" }}>
+          <div style={{ textAlign: "center", marginBottom: 56 }}>
+            <div className="serif" style={{ fontSize: "0.75rem", letterSpacing: "0.15em", textTransform: "uppercase", color: "#C9A84C", marginBottom: 2 }}>Unshakable You</div>
+            <div className="serif" style={{ fontSize: "0.75rem", letterSpacing: "0.1em", textTransform: "uppercase", color: "#E8E2D5", marginBottom: 12 }}>5 Step Identity Reset Framework</div>
+            <img src="/images/nextme_logo_small.png" style={{ height: 72, margin: "0 auto 16px" }} />
+            <div style={{ width: 60, height: 2, background: "#C9A84C", margin: "0 auto", opacity: 0.6 }} />
+          </div>
+
+          <blockquote className="serif" style={{ fontSize: "1.25rem", fontStyle: "italic", lineHeight: 1.8, paddingLeft: 24, borderLeft: "3px solid #C9A84C", marginBottom: 56 }}>
+            You already know something isn't working. The patterns. The shrinking. The gap between who you are and who you want to be. This is your five-step reset — not a pep talk, not a lecture. Just a quiet conversation with yourself about what needs to change, where it came from, and who you're choosing to become instead.
+            <footer style={{ marginTop: 16, fontSize: "0.875rem", fontStyle: "normal", color: "#C9A84C" }}>— A.B. Mustikin</footer>
+          </blockquote>
+          <div style={{ marginBottom: 48 }}>
+            <h2 className="serif gold" style={{ fontSize: "1.375rem", fontWeight: 600, marginBottom: 20 }}>How to use NextMe</h2>
+            <ul style={{ listStyle: "none" }}>
+              {["Take it seriously, but not literally. This is a mirror, not a textbook.", "There are no right answers. The prompts are invitations to honesty.", "The read at the end of each step is a conversation partner — not an authority.", "By Step 5, you'll have cast five votes for who Next Me is. That's the work."].map((item, i) => (
+                <li key={i} style={{ position: "relative", paddingLeft: 24, marginBottom: 12, color: "#9A9186" }}>
+                  <span style={{ position: "absolute", left: 0, color: "#8B7355" }}>—</span>{item}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div style={{ marginBottom: 56 }}>
+            <div onClick={() => setStepsExpanded(!stepsExpanded)} style={{ cursor: "pointer", userSelect: "none", display: "flex", alignItems: "center", gap: 12 }}>
+              <h2 className="serif gold" style={{ fontSize: "1.375rem", fontWeight: 600, marginRight: 8 }}>The 5 Steps</h2>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                {["See It", "Name It", "Shape It", "Live It", "Protect It"].map((name, i) => (
+                  <span key={i} style={{ fontSize: "0.75rem", color: "#9A9186", background: "#1C1C1C", padding: "4px 10px", borderRadius: 12, border: "1px solid rgba(201,168,76,0.15)" }}>{name}</span>
+                ))}
+                {!stepsExpanded && <span style={{ color: "#6B6560", fontSize: "0.7rem" }}>▼ click to see details</span>}
+                {stepsExpanded && <span style={{ color: "#9A9186", fontSize: "0.75rem" }}>▲</span>}
+              </div>
+            </div>
+            {stepsExpanded && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 16 }}>
+                {steps.map((s) => (
+                  <div key={s.num} style={{ display: "flex", gap: 16, padding: 16, background: "#1C1C1C", borderRadius: 8, border: "1px solid rgba(201,168,76,0.1)" }}>
+                    <div className="serif gold" style={{ fontSize: "1.5rem", fontWeight: 700, lineHeight: 1 }}>{s.num}</div>
+                    <div>
+                      <div className="serif" style={{ fontSize: "1.125rem", fontWeight: 600, marginBottom: 4 }}>{s.name}</div>
+                      <div style={{ fontSize: "0.875rem", color: "#9A9186" }}>{s.subtitle}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div style={{ textAlign: "center", color: "#9A9186", fontSize: "0.875rem", marginBottom: 32 }}>Estimated time: 10 mins</div>
+
+          <div style={{ marginBottom: 48 }}>
+            <h2 className="serif" style={{ fontSize: "1.25rem", fontWeight: 600, marginBottom: 8, textAlign: "center" }}>You already know what this is about.</h2>
+            <p style={{ color: "#9A9186", fontSize: "0.875rem", marginBottom: 20, textAlign: "center" }}>Say it clearly. Start here.</p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {focusOptions.map((opt) => (
+                <div key={opt.id} onClick={() => { setSelectedFocus(opt.id); persist({ selectedFocus: opt.id }); }}
+                  style={{ padding: 20, border: `2px solid ${selectedFocus === opt.id ? "#C9A84C" : "transparent"}`, borderRadius: 8, cursor: "pointer", transition: "all 200ms", background: selectedFocus === opt.id ? "linear-gradient(135deg, #1C1C1C, rgba(201,168,76,0.05))" : "#1C1C1C" }}>
+                  <span style={{ fontSize: "0.9375rem", lineHeight: 1.5 }}>{opt.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div style={{ textAlign: "center" }}>
+            <button className="gold-btn" disabled={!selectedFocus} onClick={beginJournal}>Begin My Reset →</button>
+          </div>
+        </div>
+      )}
+
+      {/* ─── JOURNAL ─── */}
+      {screen === "journal" && (
+        <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+          <div style={{ position: "sticky", top: 0, zIndex: 100, background: "#111111", borderBottom: "1px solid rgba(201,168,76,0.2)", padding: "12px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", maxWidth: 800, margin: "0 auto", width: "100%" }}>
+            <img src="/images/nextme_logo_small.png" style={{ height: 20 }} />
+            <button className="gold-btn ghost" onClick={restart}>Start Another Reset</button>
+          </div>
+
+          <div style={{ position: "sticky", top: 52, zIndex: 99, background: "#111111", borderBottom: "1px solid rgba(201,168,76,0.2)" }}>
+            <div style={{ maxWidth: 800, margin: "0 auto", display: "flex", overflowX: "auto", scrollbarWidth: "none" }}>
+              {steps.map((s) => (
+                <button key={s.num} onClick={() => s.num <= currentStep && goToStep(s.num)}
+                  style={{ flex: 1, minWidth: 100, padding: "16px 12px", background: "none", border: "none", color: s.num === currentStep ? "#C9A84C" : s.num < currentStep ? "#C9A84C" : "#9A9186", fontFamily: "'Inter', sans-serif", fontSize: "0.8125rem", cursor: s.num <= currentStep ? "pointer" : "default", opacity: s.num < currentStep ? 1 : s.num === currentStep ? 1 : 0.5, position: "relative", whiteSpace: "nowrap" }}>
+                  {s.num < currentStep && "✓ "}{s.name}
+                  {s.num === currentStep && <div style={{ position: "absolute", bottom: 0, left: 12, right: 12, height: 2, background: "#C9A84C", borderRadius: 1 }} />}
+                </button>
+              ))}
+            </div>
+            <div style={{ height: 3, background: "#1C1C1C" }}>
+              <div style={{ height: "100%", background: "linear-gradient(90deg, #8B7355, #C9A84C)", borderRadius: 2, width: `${progress}%`, transition: "width 300ms ease-in-out" }} />
+            </div>
+          </div>
+
+          <div style={{ flex: 1, padding: "48px 24px 80px", maxWidth: 720, margin: "0 auto", width: "100%" }}>
+            {steps.map((s) => (
+              <div key={s.num} className="fade-in" style={{ display: currentStep === s.num ? "block" : "none" }}>
+                <div style={{ textAlign: "center", marginBottom: 40 }}>
+                  <div style={{ fontSize: "0.75rem", letterSpacing: "0.15em", textTransform: "uppercase", color: "#C9A84C", marginBottom: 8 }}>Step {s.num} of 5</div>
+                  <h1 className="serif" style={{ fontSize: "2rem", fontWeight: 700, marginBottom: 8 }}>{s.name}</h1>
+                  <div className="serif" style={{ fontSize: "1.125rem", fontStyle: "italic", color: "#9A9186" }}>{s.subtitle}</div>
+                </div>
+                <p style={{ fontSize: "1rem", lineHeight: 1.7, color: "#9A9186", marginBottom: 32, maxWidth: 600, margin: "0 auto 32px" }}>{s.description}</p>
+                <div style={{ background: "#1C1C1C", borderLeft: "3px solid #8B7355", padding: "20px 24px", marginBottom: 32, borderRadius: "0 8px 8px 0" }}>
+                  <div style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.1em", color: "#8B7355", marginBottom: 12 }}>{s.example.label}</div>
+                  <div className="serif" style={{ fontSize: "1.0625rem", fontStyle: "italic", color: "#9A9186", lineHeight: 1.7, marginBottom: 16 }}>"{s.example.quote}"</div>
+                  <div style={{ paddingTop: 16, borderTop: "1px solid rgba(201,168,76,0.15)", fontSize: "0.875rem" }}>
+                    <strong style={{ color: "#C9A84C" }}>Your Read:</strong> {s.example.read}
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: 32 }}>
+                  {reminder && reminder.field?.startsWith(String(currentStep)) && (
+                    <div style={{ padding: "16px 20px", marginBottom: 24, background: "rgba(201,168,76,0.08)", border: "1px solid rgba(201,168,76,0.3)", borderRadius: 8, fontSize: "0.875rem", lineHeight: 1.7, whiteSpace: "pre-wrap", color: "#C9A84C" }}>
+                      {reminder.text}
+                    </div>
+                  )}
+                  {s.prompts.map((prompt, idx) => (
+                    <div key={idx} style={{ marginBottom: 24 }}>
+                      <label style={{ fontSize: "0.875rem", fontWeight: 500, marginBottom: 8, display: "block" }}>{idx + 1}. {prompt}</label>
+                      <div style={{ marginBottom: 6, color: "#6B6560", fontSize: "0.7rem" }}>Write at least a few sentences — depth gets better reads</div>
+                      <textarea rows={4} placeholder="Write freely — no one will judge this but you..."
+                        value={(journalData[s.num] || [])[idx] || ""}
+                        onChange={(e) => saveAnswer(s.num, idx, e.target.value)} />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Get Your Read button — hidden once a read shows */}
+                <div style={{ marginTop: 12 }}>
+                  {!readResponses[s.num] && (
+                    <button
+                      onClick={() => getRead(s.num)}
+                      disabled={loading[s.num]}
+                      style={{
+                        background: "#C9A84C",
+                        color: "#111111",
+                        fontWeight: 600,
+                        fontSize: "1rem",
+                        padding: "14px 28px",
+                        borderRadius: 6,
+                        width: "100%",
+                        marginBottom: 10,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "10px"
+                      }}
+                    >
+                      {loading[s.num] ? (
+                        <>
+                          <span style={{ width: 18, height: 18, borderWidth: 2, borderTopColor: "#111", borderRightColor: "#111", borderBottomColor: "transparent", borderLeftColor: "transparent", borderRadius: "50%", background: "transparent", animation: "spin 600ms linear infinite", display: "inline-block" }} />
+                          <span style={{ color: "#111" }}>Analysing your thoughts...</span>
+                        </>
+                      ) : (
+                        "Get Your Read"
+                      )}
+                    </button>
+                  )}
+
+                  {readResponses[s.num] ? (
+                    <button
+                      onClick={handleNextOrSkip}
+                      style={{
+                        background: "#C9A84C",
+                        color: "#111111",
+                        fontWeight: 600,
+                        fontSize: "0.9375rem",
+                        padding: "12px 24px",
+                        borderRadius: 6,
+                        width: "100%"
+                      }}
+                    >
+                      Next Step →
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleNextOrSkip}
+                      style={{
+                        background: "transparent",
+                        color: "#8B7355",
+                        fontWeight: 400,
+                        fontSize: "0.875rem",
+                        padding: "8px 16px",
+                        borderRadius: 6,
+                        width: "100%",
+                        border: "1px solid #333"
+                      }}
+                    >
+                      Continue without your Read →
+                    </button>
+                  )}
+                </div>
+
+                {/* Read response */}
+                {readResponses[s.num] && (
+                  <div style={{ padding: 24, background: "#1C1C1C", borderLeft: "3px solid #C9A84C", borderRadius: "0 8px 8px 0", marginBottom: 24 }}>
+                    <div style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.1em", color: "#C9A84C", marginBottom: 12 }}>Your Read</div>
+                    <div style={{ fontSize: "0.9375rem", lineHeight: 1.7, whiteSpace: "pre-wrap" }}>{readResponses[s.num]}</div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ─── FINAL ─── */}
+      {screen === "final" && (
+        <div className="fade-in" style={{ maxWidth: 720, margin: "0 auto", padding: "80px 24px" }}>
+          <div style={{ textAlign: "center", marginBottom: 48 }}>
+            <div className="serif" style={{ fontSize: "3rem", marginBottom: 16 }}>✦</div>
+            <h1 className="serif" style={{ fontSize: "2.5rem", fontWeight: 700, marginBottom: 16 }}>You just cast 5 votes for Next Me.</h1>
+            <p style={{ color: "#9A9186", fontSize: "1rem", lineHeight: 1.7, maxWidth: 500, margin: "0 auto" }}>Five steps. Five moments of choosing differently. That's not small. That's a patternbreaker. Here is your closing read.</p>
+          </div>
+
+          {!readResponses.final ? (
+            <div style={{ textAlign: "center" }}>
+              <button className="gold-btn" disabled={loading.final} onClick={getFinalRead}>
+                {loading.final ? <><span className="spinner" /> Compiling...</> : "Receive Your Closing Read"}
+              </button>
+            </div>
+          ) : (
+            <>
+              <div style={{ padding: 32, background: "#1C1C1C", borderLeft: "3px solid #C9A84C", borderRadius: "0 12px 12px 0", marginBottom: 48 }}>
+                <div style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.1em", color: "#C9A84C", marginBottom: 16 }}>Closing Read</div>
+                <div className="serif" style={{ fontSize: "1.125rem", lineHeight: 1.8, whiteSpace: "pre-wrap" }}>{readResponses.final}</div>
+              </div>
+
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center", marginBottom: 48 }}>
+                <a href="https://mustikin.short.gy/unshakable" target="_blank" rel="noopener noreferrer" className="cta-link">Get the Book</a>
+                <a href="https://unshakableyoujourney.substack.com" target="_blank" rel="noopener noreferrer" className="cta-link">Subscribe to the Journey</a>
+              </div>
+
+              <div style={{ textAlign: "center", paddingTop: 32, borderTop: "1px solid rgba(201,168,76,0.2)" }}>
+                <button className="gold-btn outline" onClick={restart}>Start Another Reset</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      <footer style={{ textAlign: "center", padding: "24px", borderTop: "1px solid rgba(201,168,76,0.1)", color: "#9A9186", fontSize: "0.75rem" }}>
+        <div style={{ marginBottom: 8 }}>Copyright © 2026 · Powered by Mustikin Vision · Beta v.3</div>
+        <div style={{ fontSize: "0.65rem", color: "#6B6560", maxWidth: 400, margin: "12px auto 0", lineHeight: 1.7 }}>
+          NextMe is an interactive companion to Unshakable You by A.B. Mustikin — bringing the 5-Step Identity Reset Framework to life.</div>
+        <div style={{ fontSize: "0.65rem", color: "#6B6560", maxWidth: 400, margin: "8px auto 0", lineHeight: 1.7 }}>
+          All data stays on your device. No personal information is collected. This app is a tool for experiencing the framework — not professional advice, therapy, or a substitute for either.</div>
+      </footer>
+    </div>
+  );
+}
